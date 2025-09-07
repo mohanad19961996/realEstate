@@ -320,10 +320,9 @@ function ArticleModal({ post, isOpen, onClose }: ArticleModalProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden p-0">
-        <div className="flex flex-col h-full">
-          {/* Header Image */}
-          <div className="relative h-64 overflow-hidden">
+      <DialogContent className="max-w-4xl w-[95vw] h-[90vh] p-0 flex flex-col">
+        {/* Header Image */}
+        <div className="relative h-64 flex-shrink-0 overflow-hidden">
             <ImageWithFallback
               src={post.image}
               alt={language === 'ar' ? post.titleAr : post.title}
@@ -357,8 +356,8 @@ function ArticleModal({ post, isOpen, onClose }: ArticleModalProps) {
             </div>
           </div>
 
-          {/* Article Content */}
-          <div className="flex-1 overflow-y-auto p-6">
+          {/* Scrollable Article Content */}
+          <div className="flex-1 overflow-y-auto p-6 min-h-0">
             {/* Meta Info */}
             <div className="flex items-center gap-6 text-sm text-muted-foreground mb-6 pb-4 border-b border-border">
               <div className="flex items-center gap-2">
@@ -403,7 +402,6 @@ function ArticleModal({ post, isOpen, onClose }: ArticleModalProps) {
               </div>
             </div>
           </div>
-        </div>
       </DialogContent>
     </Dialog>
   );

@@ -2,9 +2,9 @@ import React, { useState, useMemo, memo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { useLanguage } from '../../contexts/language-context';
 import { FlipCard } from '../ui/flip-card';
-import { FlipCardModal } from '../ui/flip-card-modal';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { ScrollAnimation } from '../scroll-animation';
+import { PropertyDetailsModal } from '../ui/property-details-modal';
 
 export const FeaturedSection: React.FC = memo(() => {
   const { language, t, dir } = useLanguage();
@@ -12,6 +12,7 @@ export const FeaturedSection: React.FC = memo(() => {
   const [selectedProperty, setSelectedProperty] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [favorites, setFavorites] = useState<number[]>([]);
 
   // Detect mobile screen size
   useEffect(() => {
@@ -25,8 +26,49 @@ export const FeaturedSection: React.FC = memo(() => {
   }, []);
 
   const handleViewDetails = (property: any) => {
-    setSelectedProperty(property);
+    // Transform property data to match PropertyDetailsModal interface
+    const transformedProperty = {
+      id: parseInt(property.id) || 1,
+      title: property.title,
+      price: property.price,
+      location: property.location,
+      image: property.image,
+      images: property.images || [property.image],
+      bedrooms: parseInt(property.bedrooms?.toString().replace(/[^\d]/g, '')) || 0,
+      bathrooms: parseInt(property.bathrooms?.toString().replace(/[^\d]/g, '')) || 0,
+      area: parseInt(property.area?.toString().replace(/[^\d]/g, '')) || 0,
+      yearBuilt: 2023,
+      description: property.description,
+      features: property.features || [],
+      views: Math.floor(Math.random() * 3000) + 1000, // Random view count
+      isNew: property.isNew || false,
+      isFeatured: property.isFeatured || true,
+      agent: {
+        name: language === 'ar' ? 'سارة أحمد' : 'Sarah Ahmed',
+        image: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?ixlib=rb-4.1.0&auto=format&fit=crop&w=150&q=80',
+        rating: 4.8,
+        sales: '125+',
+        phone: '+966 50 123 4567',
+        email: 'sarah@premium-realestate.com'
+      },
+      propertyType: property.type || 'Premium',
+      status: 'available',
+      parking: 2,
+      furnished: true,
+      petFriendly: true,
+      amenities: ['Pool', 'Gym', 'Security', 'WiFi', 'Garden']
+    };
+    
+    setSelectedProperty(transformedProperty);
     setIsModalOpen(true);
+  };
+
+  const toggleFavorite = (propertyId: number) => {
+    setFavorites(prev => 
+      prev.includes(propertyId)
+        ? prev.filter(id => id !== propertyId)
+        : [...prev, propertyId]
+    );
   };
 
   const residentialProperties = [
@@ -291,7 +333,7 @@ export const FeaturedSection: React.FC = memo(() => {
                     key={property.id} 
                     property={property} 
                     delay={index * 0.1}
-                    onViewDetails={handleViewDetails}
+                    onViewDetails=  {handleViewDetails}
                   />
                 ))}
               </div>
@@ -335,11 +377,13 @@ export const FeaturedSection: React.FC = memo(() => {
         </ScrollAnimation>
       </div>
 
-      {/* Flip Card Modal */}
-      <FlipCardModal
+      {/* Property Details Modal */}
+      <PropertyDetailsModal
         property={selectedProperty}
         open={isModalOpen}
         onOpenChange={setIsModalOpen}
+        favorites={favorites}
+        toggleFavorite={toggleFavorite}
       />
     </section>
   );

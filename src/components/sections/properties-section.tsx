@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback, memo, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { useLanguage } from '../../contexts/language-context';
 import { ScrollAnimation } from '../scroll-animation';
@@ -68,74 +69,48 @@ interface Property {
   };
 }
 
-export const PropertiesSection: React.FC = () => {
-  const { language, dir } = useLanguage();
-  const [favorites, setFavorites] = useState<number[]>([]);
+// Custom hook for modal state - isolated from main component
+const usePropertyModal = () => {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const content = {
-    ar: {
-      title: "عقارات مميزة حول العالم",
-      subtitle: "استكشف أفضل العقارات",
-      description: "اكتشف مجموعة من أرقى العقارات في أشهر المدن العالمية",
-      viewAll: "عرض جميع العقارات",
-      contactAgent: "تواصل مع الوسيط",
-      share: "مشاركة",
-      viewDetails: "عرض التفاصيل",
-      available: "متوفر",
-      new: "جديد",
-      featured: "مميز",
-      bedrooms: "غرف",
-      bathrooms: "حمامات",
-      sqm: "م²",
-      built: "بُني",
-      views: "مشاهدة",
-      sales: "صفقة",
-      // Cities
-      dubai: "دبي",
-      london: "لندن",
-      newyork: "نيويورك",
-      tokyo: "طوكيو",
-      // Metrics
-      totalProperties: "إجمالي العقارات",
-      happyClients: "عميل راضٍ",
-      successRate: "معدل النجاح",
-      yearsExperience: "سنة خبرة"
-    },
-    en: {
-      title: "Premium Properties Worldwide",
-      subtitle: "Explore Our Finest Properties",
-      description: "Discover a collection of the finest properties in the world's most prestigious cities",
-      viewAll: "View All Properties",
-      contactAgent: "Contact Agent",
-      share: "Share",
-      viewDetails: "View Details",
-      available: "Available",
-      new: "New",
-      featured: "Featured",
-      bedrooms: "Bedrooms",
-      bathrooms: "Bathrooms",
-      sqm: "sqm",
-      built: "Built",
-      views: "views",
-      sales: "sales",
-      // Cities
-      dubai: "Dubai",
-      london: "London",
-      newyork: "New York",
-      tokyo: "Tokyo",
-      // Metrics
-      totalProperties: "Total Properties",
-      happyClients: "Happy Clients",
-      successRate: "Success Rate",
-      yearsExperience: "Years Experience"
-    }
+  const openPropertyModal = useCallback((property: Property) => {
+    setSelectedProperty(property);
+    setIsModalOpen(true);
+  }, []);
+
+  const closePropertyModal = useCallback(() => {
+    setIsModalOpen(false);
+    setSelectedProperty(null);
+  }, []);
+
+  return {
+    selectedProperty,
+    isModalOpen,
+    openPropertyModal,
+    closePropertyModal,
+    setIsModalOpen
   };
+};
 
-  const currentContent = content[language];
+// Custom hook for favorites - isolated state
+const useFavorites = () => {
+  const [favorites, setFavorites] = useState<number[]>([]);
 
-  const propertiesByCity = {
+  const toggleFavorite = useCallback((propertyId: number) => {
+    setFavorites(prev => 
+      prev.includes(propertyId)
+        ? prev.filter(id => id !== propertyId)
+        : [...prev, propertyId]
+    );
+  }, []);
+
+  return { favorites, toggleFavorite };
+};
+
+// Memoized property data - prevents recreation on every render
+const usePropertyData = (language: 'ar' | 'en') => {
+  return useMemo(() => ({
     dubai: [
       {
         id: 1,
@@ -154,7 +129,7 @@ export const PropertiesSection: React.FC = () => {
           'https://images.unsplash.com/photo-1600047509358-9dc75507daeb?ixlib=rb-4.1.0&auto=format&fit=crop&w=800&q=80'
         ],
         description: language === 'ar' 
-          ? 'فيلا استثنائية على جزيرة النخلة مع إطلالة خلابة على الخليج العربي. تتميز بتصميم معماري فريد وتشطيبات عالية الجودة، مع جميع وسائل الراحة ال��ديثة والمرافق الترفيهية الراقية.'
+          ? 'فيلا استثنائية على جزيرة النخلة مع إطلالة خلابة على الخليج العربي. تتميز بتصميم معماري فريد وتشطيبات عالية الجودة، مع جميع وسائل الراحة الحديثة والمرافق الترفيهية الراقية.'
           : 'Exceptional villa on Palm Island with stunning Arabian Gulf views. Features unique architectural design and high-quality finishes, with all modern amenities and luxurious recreational facilities.',
         features: [
           language === 'ar' ? 'شاطئ خاص' : 'Private Beach',
@@ -663,9 +638,324 @@ export const PropertiesSection: React.FC = () => {
         }
       }
     ]
-  };
+  }), [language]);
+};
 
-  const metrics = [
+// Memoized content - prevents recreation on every render
+const useContent = (language: 'ar' | 'en') => {
+  return useMemo(() => ({
+    ar: {
+      title: "عقارات مميزة حول العالم",
+      subtitle: "استكشف أفضل العقارات",
+      description: "اكتشف مجموعة من أرقى العقارات في أشهر المدن العالمية",
+      viewAll: "عرض جميع العقارات",
+      contactAgent: "تواصل مع الوسيط",
+      share: "مشاركة",
+      viewDetails: "عرض التفاصيل",
+      available: "متوفر",
+      new: "جديد",
+      featured: "مميز",
+      bedrooms: "غرف",
+      bathrooms: "حمامات",
+      sqm: "م²",
+      built: "بُني",
+      views: "مشاهدة",
+      sales: "صفقة",
+      dubai: "دبي",
+      london: "لندن",
+      newyork: "نيويورك",
+      tokyo: "طوكيو",
+      totalProperties: "إجمالي العقارات",
+      happyClients: "عميل راضٍ",
+      successRate: "معدل النجاح",
+      yearsExperience: "سنة خبرة"
+    },
+    en: {
+      title: "Premium Properties Worldwide",
+      subtitle: "Explore Our Finest Properties",
+      description: "Discover a collection of the finest properties in the world's most prestigious cities",
+      viewAll: "View All Properties",
+      contactAgent: "Contact Agent",
+      share: "Share",
+      viewDetails: "View Details",
+      available: "Available",
+      new: "New",
+      featured: "Featured",
+      bedrooms: "Bedrooms",
+      bathrooms: "Bathrooms",
+      sqm: "sqm",
+      built: "Built",
+      views: "views",
+      sales: "sales",
+      dubai: "Dubai",
+      london: "London",
+      newyork: "New York",
+      tokyo: "Tokyo",
+      totalProperties: "Total Properties",
+      happyClients: "Happy Clients",
+      successRate: "Success Rate",
+      yearsExperience: "Years Experience"
+    }
+  })[language], [language]);
+};
+
+// Heavily optimized PropertyCard with proper memo dependencies
+const PropertyCard: React.FC<{ 
+  property: Property; 
+  index: number; 
+  favorites: number[];
+  toggleFavorite: (id: number) => void;
+  openPropertyModal: (property: Property) => void;
+  currentContent: any;
+  dir: string;
+}> = memo(({ property, index, favorites, toggleFavorite, openPropertyModal, currentContent, dir }) => {
+  // Memoize handlers to prevent re-renders
+  const handleFavoriteClick = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleFavorite(property.id);
+  }, [property.id, toggleFavorite]);
+
+  const handleViewDetails = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openPropertyModal(property);
+  }, [property, openPropertyModal]);
+
+  const isFavorited = favorites.includes(property.id);
+
+  return (
+    <ScrollAnimation delay={index * 0.1}>
+      <Card className="group overflow-hidden bg-card hover:shadow-2xl transition-all duration-500 border-2 border-primary hover:border-primary/80 h-[320px]">
+        <CardContent className="p-0 h-full">
+          <div className={`flex ${dir === 'rtl' ? 'flex-row-reverse' : 'flex-row'} h-full`}>
+            
+            {/* Image Section */}
+            <div className="relative w-2/5 h-full">
+              <div className="relative h-full overflow-hidden rounded-l-lg">
+                <ImageWithFallback
+                  src={property.image}
+                  alt={property.title}
+                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                />
+                
+                {/* Status Badges */}
+                <div className={`absolute top-4 ${dir === 'rtl' ? 'right-4' : 'left-4'} flex flex-col gap-2`}>
+                  {property.isNew && (
+                    <Badge className="bg-green-500 text-white hover:bg-green-600 text-sm font-semibold px-3 py-1 shadow-lg">
+                      <Zap className="w-4 h-4 mr-1" />
+                      {currentContent.new}
+                    </Badge>
+                  )}
+                  {property.isFeatured && (
+                    <Badge className="bg-primary text-primary-foreground text-sm font-semibold px-3 py-1 shadow-lg">
+                      <Star className="w-4 h-4 mr-1" />
+                      {currentContent.featured}
+                    </Badge>
+                  )}
+                </div>
+
+                {/* Action Buttons */}
+                <div className={`absolute bottom-4 ${dir === 'rtl' ? 'right-4' : 'left-4'} flex gap-3`}>
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    onClick={handleFavoriteClick}
+                    className={`p-3 rounded-full backdrop-blur-md shadow-lg transition-all duration-300 ${
+                      isFavorited
+                        ? 'bg-red-500 text-white shadow-red-500/30'
+                        : 'bg-white/25 text-white hover:bg-white/35 shadow-black/20'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${isFavorited ? 'fill-current' : ''}`} />
+                  </motion.button>
+                  
+                  <motion.button
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                    className="p-3 rounded-full bg-white/25 backdrop-blur-md text-white hover:bg-white/35 transition-all duration-300 shadow-lg shadow-black/20"
+                  >
+                    <Share2 className="w-4 h-4" />
+                  </motion.button>
+                </div>
+
+                {/* Views Counter */}
+                <div className={`absolute top-4 ${dir === 'rtl' ? 'left-4' : 'right-4'} flex items-center gap-2 bg-black/40 backdrop-blur-md rounded-full px-3 py-2 text-white font-medium shadow-lg`}>
+                  <Eye className="w-4 h-4" />
+                  <span className="text-sm">{property.views.toLocaleString()}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Content Section */}
+            <div className="w-3/5 p-6 flex flex-col justify-between h-full">
+              
+              {/* Header Section */}
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-xl font-bold leading-tight mb-3 group-hover:text-primary transition-colors cursor-pointer text-foreground line-clamp-2">
+                      {property.title}
+                    </h3>
+                    <div className="flex items-center gap-2 text-foreground mb-3">
+                      <MapPin className="w-4 h-4 text-primary shrink-0" />
+                      <span className="text-base font-medium truncate">{property.location}</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-3xl font-bold text-primary mb-1">{property.price}</div>
+                  </div>
+                </div>
+
+                {/* Property Details */}
+                <div className="flex items-center gap-6 text-base text-foreground">
+                  {property.bedrooms && (
+                    <div className="flex items-center gap-2">
+                      <Bed className="w-5 h-5 text-primary" />
+                      <span className="font-medium">{property.bedrooms}</span>
+                    </div>
+                  )}
+                  {property.bathrooms && (
+                    <div className="flex items-center gap-2">
+                      <Bath className="w-5 h-5 text-primary" />
+                      <span className="font-medium">{property.bathrooms}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <Square className="w-5 h-5 text-primary" />
+                    <span className="font-medium">{property.area} {currentContent.sqm}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Calendar className="w-5 h-5 text-primary" />
+                    <span className="font-medium">{property.yearBuilt}</span>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <p className="text-foreground line-clamp-2 text-base leading-relaxed font-normal">
+                  {property.description}
+                </p>
+
+                {/* Features */}
+                <div className="flex flex-wrap gap-2">
+                  {property.features.slice(0, 3).map((feature, idx) => (
+                    <Badge key={idx} variant="secondary" className="text-sm px-3 py-1 font-medium bg-primary/10 text-primary border border-primary/20">
+                      {feature}
+                    </Badge>
+                  ))}
+                  {property.features.length > 3 && (
+                    <Badge variant="outline" className="text-sm px-3 py-1 font-medium border-primary/30 text-primary">
+                      +{property.features.length - 3}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+
+              {/* Agent & Actions Section */}
+              <div className="pt-4 border-t-2 border-primary/20">
+                <div className="flex items-center justify-between gap-4">
+                  
+                  {/* Agent Info */}
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <Avatar className="h-12 w-12 border-2 border-primary/30 shrink-0">
+                      <AvatarImage src={property.agent.image} alt={property.agent.name} />
+                      <AvatarFallback className="bg-primary/10 text-primary font-semibold">{property.agent.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-base text-foreground truncate">{property.agent.name}</div>
+                      <div className="flex items-center gap-2 text-sm text-foreground">
+                        <div className="flex items-center gap-1">
+                          <Star className="w-4 h-4 text-yellow-500 fill-current" />
+                          <span className="font-medium">{property.agent.rating}</span>
+                        </div>
+                        <span>•</span>
+                        <span className="font-medium">{property.agent.sales} {currentContent.sales}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="flex gap-3 shrink-0">
+                    <ProfessionalButton
+                      variant="outline"
+                      size="default"
+                      className="text-sm px-4 py-2 font-semibold border-2 border-primary hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <Phone className="w-4 h-4 mr-2" />
+                      {currentContent.contactAgent}
+                    </ProfessionalButton>
+                    
+                    <ProfessionalButton
+                      variant="primary"
+                      size="default"
+                      className="text-sm px-4 py-2 font-semibold bg-primary hover:bg-primary/90"
+                      onClick={handleViewDetails}
+                      type="button"
+                    >
+                      {currentContent.viewDetails}
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </ProfessionalButton>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </ScrollAnimation>
+  );
+}, (prevProps, nextProps) => {
+  // Custom comparison function for memo
+  return (
+    prevProps.property.id === nextProps.property.id &&
+    prevProps.index === nextProps.index &&
+    JSON.stringify(prevProps.favorites) === JSON.stringify(nextProps.favorites) &&
+    prevProps.currentContent === nextProps.currentContent &&
+    prevProps.dir === nextProps.dir
+  );
+});
+
+// Optimized PropertyList component to prevent tab switching re-renders
+const PropertyList: React.FC<{
+  properties: Property[];
+  favorites: number[];
+  toggleFavorite: (id: number) => void;
+  openPropertyModal: (property: Property) => void;
+  currentContent: any;
+  dir: string;
+}> = memo(({ properties, favorites, toggleFavorite, openPropertyModal, currentContent, dir }) => {
+  return (
+    <div className="space-y-8">
+      {properties.map((property, index) => (
+        <PropertyCard 
+          key={property.id} 
+          property={property} 
+          index={index}
+          favorites={favorites}
+          toggleFavorite={toggleFavorite}
+          openPropertyModal={openPropertyModal}
+          currentContent={currentContent}
+          dir={dir}
+        />
+      ))}
+    </div>
+  );
+});
+
+// Main component with isolated state
+export const PropertiesSection: React.FC = () => {
+  const { language, dir } = useLanguage();
+  
+  // Use custom hooks for isolated state management
+  const { favorites, toggleFavorite } = useFavorites();
+  const { selectedProperty, isModalOpen, openPropertyModal, setIsModalOpen } = usePropertyModal();
+  
+  // Memoized data
+  const propertiesByCity = usePropertyData(language);
+  const currentContent = useContent(language);
+
+  // Memoized metrics to prevent recreation
+  const metrics = useMemo(() => [
     {
       icon: Building2,
       number: '1,247',
@@ -690,212 +980,7 @@ export const PropertiesSection: React.FC = () => {
       label: currentContent.yearsExperience,
       growth: 'Since 2009'
     }
-  ];
-
-  const toggleFavorite = (propertyId: number) => {
-    setFavorites(prev => 
-      prev.includes(propertyId)
-        ? prev.filter(id => id !== propertyId)
-        : [...prev, propertyId]
-    );
-  };
-
-  const openPropertyModal = (property: Property) => {
-    setSelectedProperty(property);
-    setIsModalOpen(true);
-  };
-
-  const PropertyCard: React.FC<{ property: Property; index: number }> = ({ property, index }) => (
-    <ScrollAnimation delay={index * 0.1}>
-      <Card className="group overflow-hidden bg-card hover:shadow-2xl transition-all duration-500 border-2 border-primary hover:border-primary/80 h-[320px]">
-        <CardContent className="p-0 h-full">
-          {/* Enhanced Horizontal Layout */}
-          <div className={`flex ${dir === 'rtl' ? 'flex-row-reverse' : 'flex-row'} h-full`}>
-            
-            {/* Image Section - Enhanced */}
-            <div className="relative w-2/5 h-full">
-              <div className="relative h-full overflow-hidden rounded-l-lg">
-                <ImageWithFallback
-                  src={property.image}
-                  alt={property.title}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                />
-                
-                {/* Enhanced Status Badges */}
-                <div className={`absolute top-4 ${dir === 'rtl' ? 'right-4' : 'left-4'} flex flex-col gap-2`}>
-                  {property.isNew && (
-                    <Badge className="bg-green-500 text-white hover:bg-green-600 text-sm font-semibold px-3 py-1 shadow-lg">
-                      <Zap className="w-4 h-4 mr-1" />
-                      {currentContent.new}
-                    </Badge>
-                  )}
-                  {property.isFeatured && (
-                    <Badge className="bg-primary text-primary-foreground text-sm font-semibold px-3 py-1 shadow-lg">
-                      <Star className="w-4 h-4 mr-1" />
-                      {currentContent.featured}
-                    </Badge>
-                  )}
-                </div>
-
-                {/* Enhanced Action Buttons */}
-                <div className={`absolute bottom-4 ${dir === 'rtl' ? 'right-4' : 'left-4'} flex gap-3`}>
-                  <motion.button
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={() => toggleFavorite(property.id)}
-                    className={`p-3 rounded-full backdrop-blur-md shadow-lg transition-all duration-300 ${
-                      favorites.includes(property.id)
-                        ? 'bg-red-500 text-white shadow-red-500/30'
-                        : 'bg-white/25 text-white hover:bg-white/35 shadow-black/20'
-                    }`}
-                  >
-                    <Heart className={`w-4 h-4 ${favorites.includes(property.id) ? 'fill-current' : ''}`} />
-                  </motion.button>
-                  
-                  <motion.button
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    className="p-3 rounded-full bg-white/25 backdrop-blur-md text-white hover:bg-white/35 transition-all duration-300 shadow-lg shadow-black/20"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </motion.button>
-                </div>
-
-                {/* Enhanced Views Counter */}
-                <div className={`absolute top-4 ${dir === 'rtl' ? 'left-4' : 'right-4'} flex items-center gap-2 bg-black/40 backdrop-blur-md rounded-full px-3 py-2 text-white font-medium shadow-lg`}>
-                  <Eye className="w-4 h-4" />
-                  <span className="text-sm">{property.views.toLocaleString()}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Enhanced Content Section */}
-            <div className="w-3/5 p-6 flex flex-col justify-between h-full">
-              
-              {/* Enhanced Header Section */}
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1 min-w-0">
-                    {/* Enhanced Title - Much Larger */}
-                    <h3 className="text-xl font-bold leading-tight mb-3 group-hover:text-primary transition-colors cursor-pointer text-foreground line-clamp-2">
-                      {property.title}
-                    </h3>
-                    {/* Enhanced Location */}
-                    <div className="flex items-center gap-2 text-foreground mb-3">
-                      <MapPin className="w-4 h-4 text-primary shrink-0" />
-                      <span className="text-base font-medium truncate">{property.location}</span>
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    {/* Much Larger Price Display */}
-                    <div className="text-3xl font-bold text-primary mb-1">{property.price}</div>
-                  </div>
-                </div>
-
-                {/* Enhanced Property Details - Larger Icons & Text */}
-                <div className="flex items-center gap-6 text-base text-foreground">
-                  {property.bedrooms && (
-                    <div className="flex items-center gap-2">
-                      <Bed className="w-5 h-5 text-primary" />
-                      <span className="font-medium">{property.bedrooms}</span>
-                    </div>
-                  )}
-                  {property.bathrooms && (
-                    <div className="flex items-center gap-2">
-                      <Bath className="w-5 h-5 text-primary" />
-                      <span className="font-medium">{property.bathrooms}</span>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <Square className="w-5 h-5 text-primary" />
-                    <span className="font-medium">{property.area} {currentContent.sqm}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-5 h-5 text-primary" />
-                    <span className="font-medium">{property.yearBuilt}</span>
-                  </div>
-                </div>
-
-                {/* Enhanced Description */}
-                <p className="text-foreground line-clamp-2 text-base leading-relaxed font-normal">
-                  {property.description}
-                </p>
-
-                {/* Enhanced Features */}
-                <div className="flex flex-wrap gap-2">
-                  {property.features.slice(0, 3).map((feature, idx) => (
-                    <Badge key={idx} variant="secondary" className="text-sm px-3 py-1 font-medium bg-primary/10 text-primary border border-primary/20">
-                      {feature}
-                    </Badge>
-                  ))}
-                  {property.features.length > 3 && (
-                    <Badge variant="outline" className="text-sm px-3 py-1 font-medium border-primary/30 text-primary">
-                      +{property.features.length - 3}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-
-              {/* Enhanced Agent & Actions Section */}
-              <div className="pt-4 border-t-2 border-primary/20">
-                <div className="flex items-center justify-between gap-4">
-                  
-                  {/* Enhanced Agent Info */}
-                  <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <Avatar className="h-12 w-12 border-2 border-primary/30 shrink-0">
-                      <AvatarImage src={property.agent.image} alt={property.agent.name} />
-                      <AvatarFallback className="bg-primary/10 text-primary font-semibold">{property.agent.name.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-base text-foreground truncate">{property.agent.name}</div>
-                      <div className="flex items-center gap-2 text-sm text-foreground">
-                        <div className="flex items-center gap-1">
-                          <Star className="w-4 h-4 text-yellow-500 fill-current" />
-                          <span className="font-medium">{property.agent.rating}</span>
-                        </div>
-                        <span>•</span>
-                        <span className="font-medium">{property.agent.sales} {currentContent.sales}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Enhanced Action Buttons */}
-                  <div className="flex gap-3 shrink-0">
-                    <ProfessionalButton
-                      variant="outline"
-                      size="default"
-                      className="text-sm px-4 py-2 font-semibold border-2 border-primary hover:bg-primary hover:text-primary-foreground"
-                    >
-                      <Phone className="w-4 h-4 mr-2" />
-                      {currentContent.contactAgent}
-                    </ProfessionalButton>
-                    
-                        <ProfessionalButton
-                      variant="primary"
-                      size="default"
-                      className="text-sm px-4 py-2 font-semibold bg-primary hover:bg-primary/90"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        openPropertyModal(property, e);
-                      }}
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                      }}
-                      type="button"
-                    >
-                      {currentContent.viewDetails}
-                      <ArrowRight className="w-4 h-4 ml-2" />
-                    </ProfessionalButton>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </ScrollAnimation>
-  );
+  ], [currentContent]);
 
   return (
     <section 
@@ -928,11 +1013,6 @@ export const PropertiesSection: React.FC = () => {
               </p>
             </div>
           </div>
-        </ScrollAnimation>
-
-        {/* Enhanced Metrics Section */}
-        <ScrollAnimation delay={0.2}>
-
         </ScrollAnimation>
 
         {/* Properties Tabs */}
@@ -969,30 +1049,31 @@ export const PropertiesSection: React.FC = () => {
 
             {Object.entries(propertiesByCity).map(([city, properties]) => (
               <TabsContent key={city} value={city} className="space-y-8">
-                <div className="space-y-8">
-                  {properties.map((property, index) => (
-                    <PropertyCard key={property.id} property={property} index={index} />
-                  ))}
-                </div>
+                <PropertyList
+                  properties={properties}
+                  favorites={favorites}
+                  toggleFavorite={toggleFavorite}
+                  openPropertyModal={openPropertyModal}
+                  currentContent={currentContent}
+                  dir={dir}
+                />
               </TabsContent>
             ))}
           </Tabs>
         </ScrollAnimation>
-
-        {/* Call to Action */}
-        <ScrollAnimation delay={0.6}>
-
-        </ScrollAnimation>
       </div>
 
-      {/* Property Details Modal */}
-      <PropertyDetailsModal
-        property={selectedProperty}
-        open={isModalOpen}
-        onOpenChange={setIsModalOpen}
-        favorites={favorites}
-        toggleFavorite={toggleFavorite}
-      />
+      {/* Property Details Modal - Rendered via Portal with isolated state */}
+      {isModalOpen && createPortal(
+        <PropertyDetailsModal
+          property={selectedProperty}
+          open={isModalOpen}
+          onOpenChange={setIsModalOpen}
+          favorites={favorites}
+          toggleFavorite={toggleFavorite}
+        />,
+        document.body
+      )}
     </section>
   );
 };

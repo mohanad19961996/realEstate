@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
+import { createPortal } from 'react-dom';
 import { useLanguage } from '../../contexts/language-context';
 import { ScrollAnimation } from '../scroll-animation';
 import { ProfessionalButton } from '../ui/professional-button';
 import { Badge } from '../ui/badge';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '../ui/dialog';
 import { ImageWithFallback } from '../figma/ImageWithFallback';
-import { Camera, Filter, Eye, Heart, Download, Share2, Grid, X } from 'lucide-react';
-import Masonry from 'react-responsive-masonry';
+import { Camera, Filter, Eye, Heart, Grid } from 'lucide-react';
 
 interface GalleryImage {
   id: number;
@@ -20,11 +18,11 @@ interface GalleryImage {
   views: string;
 }
 
+
 export function GallerySection() {
   const { language, t, dir } = useLanguage();
   const [activeFilter, setActiveFilter] = useState('all');
   const [selectedImage, setSelectedImage] = useState<GalleryImage | null>(null);
-  const [likedImages, setLikedImages] = useState<number[]>([]);
   const [isMobile, setIsMobile] = useState(false);
 
   // Detect mobile screen size
@@ -181,89 +179,63 @@ export function GallerySection() {
 
   const filteredImages = getFilteredImages();
 
-  const toggleLike = (imageId: number) => {
-    setLikedImages(prev => 
-      prev.includes(imageId) 
-        ? prev.filter(id => id !== imageId)
-        : [...prev, imageId]
-    );
-  };
 
   const GalleryImageCard = ({ image, index }: { image: GalleryImage; index: number }) => (
-    <ScrollAnimation 
-      animationType="fadeIn" 
-      delay={index * 0.1}
-      className="group relative overflow-hidden rounded-2xl bg-card shadow-lg hover:shadow-2xl transition-all duration-500"
+    <div 
+      className="group relative overflow-hidden rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 cursor-pointer"
+      style={{ height: `${image.height}px` }}
+      onClick={() => setSelectedImage(image)}
     >
-      <div 
-        className="relative cursor-pointer"
-        style={{ height: `${image.height}px` }}
-        onClick={() => setSelectedImage(image)}
-      >
-        <ImageWithFallback
-          src={image.src}
-          alt={language === 'ar' ? image.altAr : image.alt}
-          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-        />
+      <img
+        src={image.src}
+        alt={language === 'ar' ? image.altAr : image.alt}
+        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+        loading="lazy"
+      />
+      
+      {/* Action Buttons */}
+      <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+        <button
+          onClick={(e) => e.stopPropagation()}
+          className="p-2 rounded-full bg-white/20 text-white hover:bg-white/30 backdrop-blur-md transition-all duration-300"
+        >
+          <Heart className="w-4 h-4" />
+        </button>
         
-        {/* Overlay */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-        
-        {/* Action Buttons */}
-        <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleLike(image.id);
-            }}
-            className={`p-2 rounded-full backdrop-blur-md transition-all duration-300 ${
-              likedImages.includes(image.id)
-                ? 'bg-red-500 text-white'
-                : 'bg-white/20 text-white hover:bg-white/30'
-            }`}
-          >
-            <Heart className={`w-4 h-4 ${likedImages.includes(image.id) ? 'fill-current' : ''}`} />
-          </motion.button>
-          
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={(e) => e.stopPropagation()}
-            className="p-2 rounded-full bg-white/20 text-white hover:bg-white/30 backdrop-blur-md transition-all duration-300"
-          >
-            <Share2 className="w-4 h-4" />
-          </motion.button>
-        </div>
-        
-        {/* Image Info */}
-        <div className="absolute bottom-4 left-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <div className="text-white">
-            <p className="font-medium mb-1">
-              {language === 'ar' ? image.altAr : image.alt}
-            </p>
-            <div className="flex items-center gap-4 text-xs">
-              <div className="flex items-center gap-1">
-                <Heart className="w-3 h-3" />
-                <span>{image.likes}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <Eye className="w-3 h-3" />
-                <span>{image.views}</span>
-              </div>
+        <button
+          onClick={(e) => e.stopPropagation()}
+          className="p-2 rounded-full bg-white/20 text-white hover:bg-white/30 backdrop-blur-md transition-all duration-300"
+        >
+          <Eye className="w-4 h-4" />
+        </button>
+      </div>
+      
+      {/* Image Info */}
+      <div className="absolute bottom-4 left-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+        <div className="text-white drop-shadow-lg">
+          <p className="font-medium mb-1 text-sm">
+            {language === 'ar' ? image.altAr : image.alt}
+          </p>
+          <div className="flex items-center gap-4 text-xs">
+            <div className="flex items-center gap-1">
+              <Heart className="w-3 h-3" />
+              <span>{image.likes}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Eye className="w-3 h-3" />
+              <span>{image.views}</span>
             </div>
           </div>
         </div>
-        
-        {/* Category Badge */}
-        <div className="absolute top-4 left-4">
-          <Badge variant="secondary" className="bg-primary/90 text-primary-foreground backdrop-blur-sm">
-            {t(`gallery.filter.${image.category}`)}
-          </Badge>
-        </div>
       </div>
-    </ScrollAnimation>
+      
+      {/* Category Badge */}
+      <div className="absolute top-4 left-4">
+        <Badge variant="secondary" className="bg-primary/90 text-primary-foreground backdrop-blur-sm">
+          {t(`gallery.filter.${image.category}`)}
+        </Badge>
+      </div>
+    </div>
   );
 
   return (
@@ -324,15 +296,16 @@ export function GallerySection() {
         {/* Gallery Grid */}
         <ScrollAnimation delay={0.4}>
           <div className="mb-12">
-            <Masonry
-              columnsCount={isMobile ? 2 : 4}
-              gutter="16px"
-              className="flex gap-4"
+            <div 
+              className="grid gap-4"
+              style={{
+                gridTemplateColumns: isMobile ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)'
+              }}
             >
               {filteredImages.map((image, index) => (
                 <GalleryImageCard key={image.id} image={image} index={index} />
               ))}
-            </Masonry>
+            </div>
           </div>
         </ScrollAnimation>
 
@@ -347,60 +320,72 @@ export function GallerySection() {
         </ScrollAnimation>
       </div>
 
-      {/* Single Image Modal */}
-      <Dialog open={!!selectedImage} onOpenChange={() => setSelectedImage(null)}>
-        <DialogContent className="max-w-6xl w-[95vw] h-[90vh] p-0 border-0">
-          <DialogTitle className="sr-only">
-            {selectedImage ? (language === 'ar' ? selectedImage.altAr : selectedImage.alt) : ''}
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            {selectedImage 
-              ? `${language === 'ar' ? 'عرض صورة عقار من فئة' : 'View property image from category'} ${t(`gallery.filter.${selectedImage.category}`)}`
-              : ''
-            }
-          </DialogDescription>
-          {selectedImage && (
-            <div className="relative w-full h-full bg-black rounded-lg overflow-hidden">
-              <ImageWithFallback
-                src={selectedImage.src}
-                alt={language === 'ar' ? selectedImage.altAr : selectedImage.alt}
-                className="w-full h-full object-contain"
-              />
-              
-              {/* Close Button */}
-              <button
-                onClick={() => setSelectedImage(null)}
-                className="absolute top-4 right-4 p-2 rounded-full bg-black/50 text-white hover:bg-black/70 transition-colors z-10"
-                aria-label={language === 'ar' ? 'إغلاق' : 'Close'}
-              >
-                <X className="w-5 h-5" />
-              </button>
-              
-              {/* Image Details */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-6">
-                <div className="text-white">
-                  <h3 className="text-xl mb-2">
-                    {language === 'ar' ? selectedImage.altAr : selectedImage.alt}
-                  </h3>
-                  <div className="flex items-center gap-6 text-sm">
-                    <div className="flex items-center gap-2">
-                      <Heart className="w-4 h-4" />
-                      <span>{selectedImage.likes} {language === 'ar' ? 'إعجاب' : 'likes'}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Eye className="w-4 h-4" />
-                      <span>{selectedImage.views} {language === 'ar' ? 'مشاهدة' : 'views'}</span>
-                    </div>
-                    <Badge variant="secondary" className="bg-white/20 text-white border-white/30">
-                      {t(`gallery.filter.${selectedImage.category}`)}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {/* Simple Modal */}
+      {selectedImage && (
+        <div 
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.9)',
+            zIndex: 999999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '20px'
+          }}
+          onClick={() => setSelectedImage(null)}
+        >
+          <div 
+            style={{
+              position: 'relative',
+              maxWidth: '90vw',
+              maxHeight: '90vh',
+              backgroundColor: '#000',
+              borderRadius: '12px',
+              overflow: 'hidden'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={selectedImage.src}
+              alt={language === 'ar' ? selectedImage.altAr : selectedImage.alt}
+              style={{
+                width: 'auto',
+                height: 'auto',
+                maxWidth: '90vw',
+                maxHeight: '90vh',
+                objectFit: 'contain',
+                display: 'block'
+              }}
+            />
+            
+            <button
+              onClick={() => setSelectedImage(null)}
+              style={{
+                position: 'absolute',
+                top: '16px',
+                right: '16px',
+                width: '40px',
+                height: '40px',
+                borderRadius: '50%',
+                backgroundColor: 'rgba(0, 0, 0, 0.5)',
+                border: 'none',
+                color: 'white',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '18px'
+              }}
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
